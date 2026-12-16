@@ -1,0 +1,16 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+publish/
+artifacts/
+TestResults/
+coverage/
+coverage.*
+*.wav
+*.mp3
+!docs/**/*.wav
+.dotnet/
+.nuget/

@@ -1,0 +1,803 @@
+﻿<Window x:Class="DubStemMix.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DubStemMix.App.Controls"
+        xmlns:views="clr-namespace:DubStemMix.App.Views"
+        xmlns:vm="clr-namespace:DubStemMix.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="{Binding WindowTitle}"
+        Width="1440"
+        Height="900"
+        MinWidth="1060"
+        MinHeight="620"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Closing="OnWindowClosing"
+        KeyDown="OnWindowKeyDown">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar: session, stem drop zone, loaded stems, recent projects and device status. -->
+        <Border Grid.Column="0"
+                Background="{StaticResource SidebarBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <Grid Margin="14,14,12,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="DUB" Foreground="{StaticResource GoldBrush}"
+                                   FontSize="19" FontWeight="Bold" />
+                        <TextBlock Text="STEM" Foreground="{StaticResource BeigeBrush}"
+                                   FontSize="19" FontWeight="Bold" />
+                        <TextBlock Text="MIX" Foreground="{StaticResource RedBrush}"
+                                   FontSize="19" FontWeight="Bold" />
+                    </StackPanel>
+                    <TextBlock Text="LIVE DUB CONSOLE · WINDOWS"
+                               FontSize="7.5"
+                               Foreground="{StaticResource DimBrush}"
+                               Margin="1,-2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,12,0,0">
+                    <TextBlock Style="{StaticResource SectionLabel}" Text="SESSION" />
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock Text="{Binding ProjectFileLabel}"
+                                   FontSize="9"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="132" />
+                        <TextBlock Text=" · " FontSize="9" Foreground="{StaticResource DimBrush}" />
+                        <TextBlock Text="{Binding SavedState}" FontSize="9">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SavedState}" Value="UNSAVED">
+                                            <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                    <TextBlock Text="{Binding StemSummary}"
+                               FontSize="8.5"
+                               Foreground="{StaticResource DimBrush}"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                    <Border Padding="10,6,10,7"
+                            Background="{StaticResource PanelBrush}"
+                            BorderBrush="{StaticResource BorderBrightBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            AllowDrop="True"
+                            DragOver="OnSidebarDragOver"
+                            Drop="OnSidebarDrop">
+                        <StackPanel>
+                            <TextBlock Text="LOAD STEMS"
+                                       FontSize="8"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource DimBrush}" />
+                            <TextBlock Text="Drop audio here"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Margin="0,1,0,0" />
+                            <TextBlock Text="WAV · MP3 · AIFF · FLAC"
+                                       FontSize="8"
+                                       Foreground="{StaticResource DimBrush}"
+                                       Margin="0,1,0,5" />
+                            <Button Style="{StaticResource TinyButton}"
+                                    Content="CHOOSE FILES…"
+                                    HorizontalAlignment="Left"
+                                    Click="OnChooseStemsClick" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,6,0,0"
+                            Padding="10,6,10,7"
+                            Background="{StaticResource PanelBrush}"
+                            BorderBrush="{StaticResource BorderBrightBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            AllowDrop="True"
+                            DragOver="OnSplitDragOver"
+                            Drop="OnSplitDrop"
+                            ToolTip="Drop one WAV, MP3, AIFF, FLAC or M4A file (or click CHOOSE SONG…)">
+                        <StackPanel>
+                            <TextBlock Text="SPLIT A SONG"
+                                       FontSize="8"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource DimBrush}" />
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SeparationActive}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Drop a full song"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           Margin="0,1,0,0" />
+                                <TextBlock Text="→ 4 stems on strips 1–4"
+                                           FontSize="8"
+                                           Foreground="{StaticResource DimBrush}"
+                                           Margin="0,1,0,0" />
+                                <TextBlock Text="{Binding ModelStatusText}"
+                                           FontSize="7.5"
+                                           Foreground="{StaticResource GoldBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,2,0,5" />
+                                <Button Style="{StaticResource TinyButton}"
+                                        Content="CHOOSE SONG…"
+                                        HorizontalAlignment="Left"
+                                        Command="{Binding SplitSongCommand}" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding SeparationActive, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding SeparationStatus}"
+                                           FontSize="9"
+                                           Foreground="{StaticResource BeigeBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="32"
+                                           Margin="0,1,0,4" />
+                                <ProgressBar Style="{StaticResource SlimMeter}"
+                                             Value="{Binding SeparationProgress, Mode=OneWay}"
+                                             Maximum="1"
+                                             Foreground="{StaticResource GoldBrush}"
+                                             Margin="0,0,0,6" />
+                                <Button Style="{StaticResource TinyButton}"
+                                        Content="CANCEL SPLIT"
+                                        HorizontalAlignment="Left"
+                                        Foreground="{StaticResource RedBrush}"
+                                        Command="{Binding CancelSeparationCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Grid Grid.Row="3" Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock Style="{StaticResource SectionLabel}" Text="STEMS" />
+                        <TextBlock Text="STRIPS 1–6"
+                                   HorizontalAlignment="Right"
+                                   FontSize="7.5"
+                                   Foreground="{StaticResource DimBrush}" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Strips}">
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowInSession}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource SidebarRowButton}"
+                                            Command="{Binding SelectCommand}"
+                                            ToolTip="{Binding FooterDetail}"
+                                            Margin="0,1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Number}"
+                                                       FontSize="8.5"
+                                                       Foreground="{StaticResource DimBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding StemName}"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding StemDetail}"
+                                                           FontSize="8"
+                                                           Foreground="{StaticResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1"
+                                                    Width="5"
+                                                    Height="5"
+                                                    CornerRadius="2.5"
+                                                    Background="{StaticResource GoldBrush}"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+
+                <StackPanel Grid.Row="4" Margin="0,10,0,0">
+                    <TextBlock Style="{StaticResource SectionLabel}" Text="RECENT PROJECTS" />
+                    <ItemsControl ItemsSource="{Binding RecentProjects}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource SidebarRowButton}"
+                                        Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding Path}"
+                                        ToolTip="{Binding Path}"
+                                        Margin="0,1">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="10"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}"
+                                                   FontSize="8"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="No recent projects yet" FontSize="8.5" Foreground="{StaticResource DimBrush}" Margin="5,2">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasRecentProjects}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+
+                <TextBlock Grid.Row="5"
+                           Text="{Binding Notice}"
+                           Foreground="{StaticResource GoldBrush}"
+                           FontSize="9"
+                           TextWrapping="Wrap"
+                           MaxHeight="34"
+                           Margin="0,6,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNotice}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <StackPanel Grid.Row="6" Margin="0,6,0,0">
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Width="6" Height="6" Margin="1,0,7,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource RedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MidiConnected}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource GreenBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding MidiStatus}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding MidiDetail}"
+                                       FontSize="8"
+                                       Foreground="{StaticResource DimBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Width="6" Height="6" Margin="1,0,7,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource RedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AudioOnline}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource GreenBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding AudioName}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding AudioDetail}"
+                                       FontSize="8"
+                                       Foreground="{StaticResource DimBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding DspText}"
+                               FontSize="8.5"
+                               Foreground="{StaticResource DimBrush}"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Console: header, waveform, effect buses, eight strips and the master section. -->
+        <Grid Grid.Column="1" Margin="12,10,12,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" MinHeight="58">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource TransportButton}"
+                            Content="{Binding PlayGlyph}"
+                            Command="{Binding PlayPauseCommand}"
+                            ToolTip="Play / pause (Space)" />
+                    <Button Style="{StaticResource TransportButton}"
+                            Content="■"
+                            Command="{Binding StopCommand}"
+                            Margin="6,0,0,0"
+                            ToolTip="Stop (S)" />
+                    <ToggleButton Style="{StaticResource LoopToggle}"
+                                  Content="LOOP"
+                                  FontSize="8.5"
+                                  Width="42"
+                                  IsChecked="{Binding Loop, Mode=OneWay}"
+                                  Command="{Binding LoopCommand}"
+                                  Margin="6,0,0,0"
+                                  ToolTip="Loop the session" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="19"
+                               FontWeight="Bold"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                        <TextBlock Text="{Binding PositionText}"
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource GoldBrush}" />
+                        <TextBlock Text=" / " FontSize="10.5" Foreground="{StaticResource DimBrush}" />
+                        <TextBlock Text="{Binding DurationText}"
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Text="  ·  " FontSize="10.5" Foreground="{StaticResource DimBrush}" />
+                        <TextBlock Text="{Binding RemainingText}"
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Text="  ·  " FontSize="10.5" Foreground="{StaticResource DimBrush}" />
+                        <TextBlock Text="{Binding StemSummary}"
+                                   FontSize="8.5"
+                                   Foreground="{StaticResource DimBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,12,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding BpmText}"
+                                   FontSize="25"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Right" />
+                        <TextBlock Text="BPM"
+                                   FontSize="7.5"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   HorizontalAlignment="Right"
+                                   Margin="0,-3,1,0" />
+                    </StackPanel>
+                    <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource TinyButton}"
+                                    Content="TAP"
+                                    Command="{Binding TapCommand}"
+                                    Height="19"
+                                    MinWidth="31"
+                                    ToolTip="Tap tempo" />
+                            <ToggleButton Style="{StaticResource SyncToggle}"
+                                          Content="SYNC"
+                                          IsChecked="{Binding DelaySync, Mode=OneWay}"
+                                          Command="{Binding DelaySyncCommand}"
+                                          Margin="4,0,0,0"
+                                          Height="19"
+                                          MinWidth="38"
+                                          ToolTip="Sync the delay to the BPM" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <Button Style="{StaticResource TinyButton}"
+                                    Content="−1"
+                                    Command="{Binding BpmDownCommand}"
+                                    Height="19"
+                                    MinWidth="31" />
+                            <Button Style="{StaticResource TinyButton}"
+                                    Content="+1"
+                                    Command="{Binding BpmUpCommand}"
+                                    Margin="4,0,0,0"
+                                    Height="19"
+                                    MinWidth="31" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}"
+                            Content="OPEN…"
+                            Command="{Binding OpenCommand}"
+                            ToolTip="Open a project (Ctrl+O)" />
+                    <Button Style="{StaticResource ToolButton}"
+                            Content="SAVE"
+                            Command="{Binding SaveCommand}"
+                            Margin="7,0,0,0"
+                            ToolTip="Save (Ctrl+S)">
+                        <Button.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="Save as…" Command="{Binding SaveAsCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}"
+                            Content="NEW"
+                            Command="{Binding NewCommand}"
+                            Margin="7,0,0,0"
+                            ToolTip="New session (Ctrl+N)" />
+                    <Button Style="{StaticResource RecordButton}"
+                            Content="{Binding RecordLabel}"
+                            Command="{Binding RecordCommand}"
+                            Margin="10,0,0,0"
+                            ToolTip="Record the master output (R)" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,10,0,0">
+                <controls:WaveformControl Height="76"
+                                          Peaks="{Binding Peaks}"
+                                          Progress="{Binding Progress}"
+                                          SeekRequested="OnSeekRequested"
+                                          AllowDrop="True"
+                                          DragOver="OnSidebarDragOver"
+                                          Drop="OnSidebarDrop" />
+                <TextBlock Text="DROP STEMS TO START"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource DimBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasStems}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+
+            <ItemsControl Grid.Row="2" ItemsSource="{Binding Buses}" Margin="0,10,0,8">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource BusCardButton}"
+                                Command="{Binding OpenCommand}"
+                                Margin="0,0,8,0"
+                                ToolTip="Open the effect page · right-click to switch the model">
+                            <Button.ContextMenu>
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Switch model" Command="{Binding CycleModelCommand}" />
+                                    <MenuItem Header="Open effect page" Command="{Binding OpenCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="2"
+                                        Background="{Binding Accent}"
+                                        CornerRadius="1"
+                                        Margin="0,1,10,1" />
+                                <Grid Grid.Column="1">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Title}"
+                                                   Foreground="{Binding Accent}"
+                                                   FontSize="11"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="BUILT-IN · POST"
+                                                   FontSize="7.5"
+                                                   Foreground="{StaticResource DimBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="6,1,0,0" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ReturnText}"
+                                                   FontSize="8.5"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,1,0,3">
+                                        <TextBlock Text="{Binding ModelLabel}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Info}"
+                                                   FontSize="8.5"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="10,1,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <ProgressBar Grid.Row="2"
+                                                 Style="{StaticResource SlimMeter}"
+                                                 Value="{Binding Level}"
+                                                 Maximum="1"
+                                                 Foreground="{Binding Accent}" />
+                                </Grid>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="96" />
+                </Grid.ColumnDefinitions>
+
+                <ItemsControl ItemsSource="{Binding Strips}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <views:StripView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Grid.Column="1"
+                        Margin="6,0,0,0"
+                        Padding="7,7,7,6"
+                        Background="{StaticResource PanelBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="OUT"
+                                       FontSize="7.5"
+                                       Foreground="{StaticResource DimBrush}"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="MASTER"
+                                       FontSize="12.5"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="PAGE"
+                                       FontSize="7"
+                                       Foreground="{StaticResource DimBrush}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,1,0,3" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1">
+                            <ToggleButton Style="{StaticResource MasterTab}"
+                                          Content="◀ MIX"
+                                          IsChecked="{Binding IsMixPage, Mode=OneWay}"
+                                          Command="{Binding PageCommand}"
+                                          CommandParameter="mix" />
+                            <ToggleButton Style="{StaticResource MasterTab}"
+                                          Content="FX"
+                                          IsChecked="{Binding IsFxPage, Mode=OneWay}"
+                                          Command="{Binding PageCommand}"
+                                          CommandParameter="fx" />
+                            <ToggleButton Style="{StaticResource MasterTab}"
+                                          Content="MASTER"
+                                          IsChecked="{Binding IsMasterPage, Mode=OneWay}"
+                                          Command="{Binding PageCommand}"
+                                          CommandParameter="master" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                            <TextBlock Text="GESTURES"
+                                       FontSize="7"
+                                       Foreground="{StaticResource DimBrush}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,0,0,2" />
+                            <Button Content="DROP"
+                                    Tag="drop"
+                                    PreviewMouseLeftButtonDown="OnGestureDown"
+                                    PreviewMouseLeftButtonUp="OnGestureUp"
+                                    LostMouseCapture="OnGestureLostCapture"
+                                    ToolTip="Momentary dub drop">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GestureButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Dropping}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource GoldBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource BgBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Style="{StaticResource GestureButton}"
+                                    Content="REWIND"
+                                    Command="{Binding RewindCommand}"
+                                    ToolTip="Back to the top" />
+                            <Button Content="HOLD"
+                                    Tag="hold"
+                                    PreviewMouseLeftButtonDown="OnGestureDown"
+                                    PreviewMouseLeftButtonUp="OnGestureUp"
+                                    LostMouseCapture="OnGestureLostCapture"
+                                    ToolTip="Hold the delay">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GestureButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Holding}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource BeigeBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource BgBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="CRASH"
+                                    Tag="crash"
+                                    PreviewMouseLeftButtonDown="OnGestureDown"
+                                    PreviewMouseLeftButtonUp="OnGestureUp"
+                                    LostMouseCapture="OnGestureLostCapture"
+                                    ToolTip="Tape stop">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GestureButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TapeStopping}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource BeigeBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource BgBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Style="{StaticResource GestureButton}"
+                                    Content="SOLO"
+                                    Command="{Binding ClearSoloCommand}"
+                                    ToolTip="Clear every solo" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="3" Margin="0,8,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="19" />
+                            </Grid.ColumnDefinitions>
+                            <controls:FaderControl Value="{Binding MasterFader, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                   Accent="{StaticResource MasterBrush}"
+                                                   Margin="0,0,3,0" />
+                            <Grid Grid.Column="1" Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:MeterControl Level="{Binding MasterLevel}" Margin="0,0,1,0" />
+                                <controls:MeterControl Grid.Column="1" Level="{Binding MasterLevelR}" Margin="1,0,0,0" />
+                            </Grid>
+                        </Grid>
+
+                        <StackPanel Grid.Row="4">
+                            <TextBlock Text="{Binding MasterFooter}"
+                                       FontSize="8"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock FontSize="7.5"
+                                       Foreground="{StaticResource DimBrush}"
+                                       HorizontalAlignment="Center">
+                                <Run Text="GR " />
+                                <Run Text="{Binding GainReduction, StringFormat={}{0:0.0}, Mode=OneWay}" />
+                                <Run Text=" dB" />
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                <TextBlock Text="{Binding MasterLevelText, StringFormat=L {0}}"
+                                           FontSize="7"
+                                           Foreground="{StaticResource DimBrush}" />
+                                <TextBlock Text="  " FontSize="7" />
+                                <TextBlock Text="{Binding MasterLevelRText, StringFormat=R {0}}"
+                                           FontSize="7"
+                                           Foreground="{StaticResource DimBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

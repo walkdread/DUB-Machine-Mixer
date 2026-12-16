@@ -1,0 +1,164 @@
+<UserControl x:Class="DubStemMix.App.Views.StripView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DubStemMix.App.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignWidth="132" d:DesignHeight="640">
+    <Border x:Name="Chrome"
+            Background="{Binding PanelBrush}"
+            BorderBrush="{Binding StripBorder}"
+            BorderThickness="1"
+            CornerRadius="4"
+            Margin="3,0"
+            Padding="7,7,7,6"
+            AllowDrop="True"
+            MouseLeftButtonDown="OnStripMouseDown"
+            DragEnter="OnDragEnter"
+            DragOver="OnDragOver"
+            DragLeave="OnDragLeave"
+            Drop="OnDrop">
+        <Border.ContextMenu>
+            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <MenuItem Header="Load stems…" Command="{Binding LoadStemCommand}"
+                          IsEnabled="{Binding CanEditStem}" />
+                <MenuItem Header="Rename strip…" Command="{Binding RenameStemCommand}"
+                          IsEnabled="{Binding CanEditStem}" />
+                <MenuItem Header="Clear strip" Command="{Binding ClearStemCommand}"
+                          IsEnabled="{Binding CanEditStem}" />
+                <Separator />
+                <MenuItem Header="Mute / solo" Command="{Binding ToggleMuteCommand}" />
+                <MenuItem Header="Throw" Command="{Binding ToggleThrowCommand}" />
+                <MenuItem Header="Keep" Command="{Binding ToggleKeepCommand}" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" MouseLeftButtonDown="OnHeaderMouseDown"
+                        ToolTip="{Binding FooterDetail}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Number}"
+                               Foreground="{Binding Accent}"
+                               FontSize="9"
+                               FontWeight="Bold"
+                               VerticalAlignment="Top"
+                               Margin="0,1,5,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding HeaderTitle}"
+                               Foreground="{Binding Accent}"
+                               FontSize="12.5"
+                               FontWeight="Bold"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+                <TextBlock Text="{Binding HeaderSubtitle}"
+                           Foreground="{StaticResource DimBrush}"
+                           FontSize="8"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="0,1,0,0" />
+            </StackPanel>
+
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Knobs}" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <controls:KnobControl Height="62"
+                                              Margin="0,1"
+                                              Value="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              Label="{Binding Label}"
+                                              ValueText="{Binding ValueText}"
+                                              Accent="{Binding Accent}"
+                                              IsEmpty="{Binding IsEmpty}"
+                                              ValueCommitted="OnKnobCommitted" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Grid.Row="2" Margin="0,4,0,0">
+                <Button Style="{StaticResource PadButton}"
+                        DataContext="{Binding Pad1}"
+                        Content="{Binding Label}"
+                        PreviewMouseLeftButtonDown="OnPadDown"
+                        PreviewMouseLeftButtonUp="OnPadUp"
+                        LostMouseCapture="OnPadLostCapture" />
+                <Button Style="{StaticResource PadButton}"
+                        DataContext="{Binding Pad2}"
+                        Content="{Binding Label}"
+                        PreviewMouseLeftButtonDown="OnPadDown"
+                        PreviewMouseLeftButtonUp="OnPadUp"
+                        LostMouseCapture="OnPadLostCapture" />
+                <Button Style="{StaticResource PadButton}"
+                        DataContext="{Binding Pad3}"
+                        Content="{Binding Label}"
+                        PreviewMouseLeftButtonDown="OnPadDown"
+                        PreviewMouseLeftButtonUp="OnPadUp"
+                        LostMouseCapture="OnPadLostCapture" />
+            </StackPanel>
+
+            <Grid Grid.Row="3" Margin="0,6,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="21" />
+                </Grid.ColumnDefinitions>
+                <controls:FaderControl Grid.Column="0"
+                                       Value="{Binding FaderValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                       Accent="{Binding FaderAccent}"
+                                       Margin="0,0,3,0" />
+                <Grid Grid.Column="1" Margin="0,4,0,4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{Binding FaderText}"
+                               Foreground="{Binding Accent}"
+                               FontSize="7.5"
+                               HorizontalAlignment="Center" />
+                    <controls:MeterControl Grid.Row="1"
+                                           Level="{Binding MeterLevel}"
+                                           Margin="3,3,0,0" />
+                </Grid>
+            </Grid>
+
+            <StackPanel Grid.Row="4" Margin="0,3,0,0">
+                <TextBlock Text="{Binding FooterTitle}"
+                           Foreground="{StaticResource MutedBrush}"
+                           FontSize="9"
+                           HorizontalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding FooterDetail}"
+                           Foreground="{StaticResource DimBrush}"
+                           FontSize="8"
+                           HorizontalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <Border x:Name="DropOverlay"
+                    Grid.RowSpan="5"
+                    Margin="-5"
+                    Background="#332B1A"
+                    BorderBrush="{StaticResource GoldBrush}"
+                    BorderThickness="2"
+                    CornerRadius="4"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed">
+                <TextBlock Text="DROP"
+                           Foreground="{StaticResource GoldBrush}"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

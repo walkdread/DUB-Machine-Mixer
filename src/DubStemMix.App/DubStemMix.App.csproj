@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\DubStemMix.Core\DubStemMix.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Midi" Version="2.2.1" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DubStemMix</AssemblyName>
+    <RootNamespace>DubStemMix.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\DubStemMix.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Live dub console for the Akai MIDImix.</Description>
+    <Product>DubStemMix</Product>
+    <Company>DubStemMix contributors</Company>
+    <Authors>DubStemMix contributors</Authors>
+    <Copyright>Copyright (c) 2026 Yoan Bernabeu and DubStemMix contributors</Copyright>
+  </PropertyGroup>
+
+</Project>

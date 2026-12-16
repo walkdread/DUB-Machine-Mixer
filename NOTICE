@@ -1,0 +1,39 @@
+DubStemMix for Windows — third-party notices
+
+Original project
+  DubStemMix, the macOS console for the Akai MIDImix, is Copyright (c) 2026
+  Yoan Bernabeu and is released under the MIT License.
+  https://github.com/yoanbernabeu/DubStemMix
+  This repository is an independent native Windows port. The console layout,
+  DSP behaviour and project model follow the original; the implementation is
+  C#/.NET 8 with WPF and NAudio. The original license and this notice are kept.
+
+Runtime and libraries
+  .NET 8 and Windows Presentation Foundation (WPF): MIT, .NET Foundation.
+  NAudio and NAudio.Midi: MIT, Mark Heath and contributors.
+  ONNX Runtime (Microsoft.ML.OnnxRuntime.DirectML 1.19.2 and the managed
+  runtime API): MIT, Microsoft Corporation.
+  DirectML redistributable (Microsoft.AI.DirectML 1.15.1, native DirectML.dll
+  and debug libraries): Microsoft Software License Terms for the DirectML
+  Redistributable Package, included unmodified via NuGet; its sample source
+  code is MIT. See the package's LICENSE.txt and ThirdPartyNotices.txt.
+  The app icon is derived from the original DubStemMix artwork (MIT).
+
+Stem separation model (downloaded on request, never bundled)
+  Model: htdemucs_ft (Demucs, Meta AI Research), four fine-tuned networks.
+  Files: ONNX exports published by StemSplitio on Hugging Face,
+         repository StemSplitio/htdemucs-ft-onnx, revision 8616370ed541bc183dbe15fb0d54d5f49918f47e.
+  License status: the Hugging Face model card states MIT for the export, but the original Demucs
+  weights carry no explicit license from Meta (facebookresearch/demucs issue #327, open since 2022)
+  and were trained on MUSDB18-HQ, whose terms are "educational purposes only".
+  DubStemMix does not redistribute these weights: this repository, its releases and the app folder
+  contain no .onnx file. The app downloads them from Hugging Face only after the user agrees, caches
+  them under %LOCALAPPDATA%\DubStemMix\Models, and makes no claim to relicense them.
+
+Audio
+  Every audio file you load stays on your machine. The app records only what
+  you ask it to record, into the folder you choose.
+
+Trademarks
+  Akai and MIDImix are trademarks of their respective owners. This project is
+  unofficial and is not affiliated with or endorsed by Akai Professional.

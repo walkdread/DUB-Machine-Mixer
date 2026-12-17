@@ -13,8 +13,9 @@ a web view.
 
 <p align="center"><img src="docs/screenshots/windows-console.png" width="100%" alt="DubStemMix for Windows: the MIX page with a loaded stem, eight strips and the master section"></p>
 
-> Status: **0.2.1**. The console, MIDImix control, effects, recording, projects and stem
-> separation are usable. Third-party plugin hosting is deliberately not included yet; see
+> Status: **0.3.0**. The console, MIDImix control, effects, recording, projects, stem
+> separation, legacy `.dubset` library playlists and audio device selection are usable.
+> Third-party plugin hosting and live input mixing are deliberately not included yet; see
 > [Scope](#scope).
 
 ## Scope
@@ -40,6 +41,14 @@ a web view.
   sidebar, and repeated splits reuse the cached stems.
 - **Projects** (`.dubstem`) with relative-path-first stem references, effect settings,
   strip names, keep flags, BPM, loop, sync, bus models and the original song in `pool`.
+- **Legacy library playlists** (`.dubset`, the original "Dub Machine Mix Library 2"
+  format): a LIBRARY drawer (`Ctrl+L`) with the playlist, status of every song (with
+  stems, ready to split, or missing source), load, split from the library, add songs,
+  reorder, save in place, and auto-advance to the next prepared song when LOOP is off.
+- **Audio settings** (`AUDIO`, `Ctrl+,` or `F4`): choose the output device (WASAPI shared
+  endpoints and WinMM devices), the input device and the output buffer (256, 512 or
+  1024 frames), with a live peak meter for the selected input. Choices persist across
+  launches; the input is metered only and is not mixed into the console.
 - **Dark, responsive console** that opens maximized and works down to 1060 × 620 DIPs.
 - **Crash log** and visible device status, so a failure is diagnosable instead of silent.
 
@@ -48,17 +57,21 @@ a web view.
 - AU, VST2 or VST3 hosting.
 - A batch preparation queue for splitting several songs in one go; split one song at a
   time.
-- A settings window. The stems folder defaults to `%USERPROFILE%\Music\DubStemMix\Stems`
-  and can be overridden with `stemsFolder` in `settings.json`; models live under
-  `%LOCALAPPDATA%\DubStemMix\Models`.
-- A macOS-compatible project or setlist workflow. `.dubstem` is the project format.
+- Live input mixing. The AUDIO window selects an input device and shows its level meter,
+  but input audio is not routed into the mixer or recorded.
+- A settings page for folders. The stems folder defaults to
+  `%USERPROFILE%\Music\DubStemMix\Stems` and can be overridden with `stemsFolder` in
+  `settings.json`; models live under `%LOCALAPPDATA%\DubStemMix\Models`.
+- A macOS-compatible project or setlist workflow. `.dubstem` is the project format and
+  `.dubset` is the legacy library format.
 - MIDI learn, custom controller profiles in the UI, OSC or remote control.
 - An installer. The release is a self-contained folder with one executable.
 
 ## Requirements
 
 - Windows 10 21H2 or later, or Windows 11, x64.
-- A stereo output device (WASAPI shared mode; WinMM fallback).
+- A stereo output device (WASAPI shared mode with a chosen endpoint, WinMM devices and
+  automatic fallback to the system default).
 - 4 GB of free RAM for a typical six-stem song (the audio is decoded into memory).
 - For stem separation: about 700 MB of free disk for the one-time model download plus
   room for the separated WAVs, and several minutes of CPU/GPU time per song. ONNX Runtime
@@ -101,6 +114,12 @@ The published single-file build writes a small native-library extraction cache u
 7. **Ctrl+S** saves the session as a `.dubstem` project. The next launch can open it from
    the sidebar's recent list, or by double-clicking the file after you associate it with
    `DubStemMix.exe`.
+8. Press **LIBRARY** (or `Ctrl+L`) to open a `.dubset` playlist. Double-click a song
+   marked **STEMS** to load its four stems onto strips 1–4; select a song marked
+   **SPLIT** and press **SPLIT SONG** to prepare it. With LOOP off, the next prepared
+   song starts automatically at the end of the current one.
+9. Press **AUDIO** (or `Ctrl+,` / `F4`) to pick the output device, the input device and
+   the buffer size. The input list has a live peak meter so you can check an interface.
 
 ### The console at a glance
 
@@ -111,7 +130,9 @@ The published single-file build writes a small native-library extraction cache u
 | Strip 7 | Delay return. Knobs control delay speed, feedback and reverb length; the fader is the delay return level. |
 | Strip 8 | Reverb return. Knobs control reverb rate, decay and delay/reverb balance; the fader is the reverb return level. |
 | Master | Fader, stereo meters, limiter gain reduction, page tabs and DROP / REWIND / HOLD / CRASH / SOLO. |
-| Sidebar | Session name, load and split zones, engine status and split progress, stems, recent projects, MIDI and audio status, notices. |
+| Header | LIBRARY drawer (`Ctrl+L`), AUDIO settings (`Ctrl+,` / `F4`), project open/save/new, record. |
+| Sidebar | Session name, load and split zones, engine status and split progress, stems, recent projects, MIDI, output and input (`IN ·`) status, notices. |
+| Library drawer | `.dubset` playlist with song list, STEMS/SPLIT/MISSING status, open/add/save, reorder, LOAD SELECTED and SPLIT SONG. |
 
 ### Performance gestures
 
@@ -145,6 +166,9 @@ leave the console stuck.
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+S` | Save as |
 | `Ctrl+N` | New session |
+| `Ctrl+L` | Show / hide the library drawer |
+| `Ctrl+,` or `F4` | Audio settings (output, input, buffer) |
+| `Enter` (in library) | Load the selected song |
 
 Double-click a strip header to rename it. Right-click a strip for load, rename, clear,
 mute/solo, throw and keep. Drag files from Explorer onto a strip, the waveform or the
@@ -167,7 +191,7 @@ a branch in the mixer.
 | REC ARM 1–8 | Notes 3, 6, 9, 12, 15, 18, 21, 24 | Throw; siren/roll or hold/tape-stop on the special strips |
 | BANK LEFT | Note 25 | Back to MIX; hold both banks within 350 ms for panic |
 | BANK RIGHT | Note 26 | MIX → FX → MASTER → MIX |
-| SOLO MODE | Note 27 | Reserved; no action in 0.2 |
+| SOLO MODE | Note 27 | Reserved; no action in 0.3 |
 
 All messages are channel 1. The profile matches by the device name containing `MIDI Mix`;
 the input and output are opened separately so a controller without LEDs still works.
@@ -209,6 +233,8 @@ Demucs networks: drums, bass, other and vocals).
 - **New session.** When a split finishes, the current session is replaced only after the
   usual unsaved-work confirmation: drums, bass, other and vocals land on strips 1–4, the
   session takes the song's title, and the original file is kept in the project's `pool`.
+  When the split was started from a `.dubset` library song, its entry gets the new stems
+  folder and the library is saved, even if you choose to keep the current session.
 - **Runs locally.** ONNX Runtime runs the networks on the DirectML GPU when available and
   falls back to the CPU; audio never leaves the machine. Only the one-time model download
   talks to the network.
@@ -234,17 +260,78 @@ the project working; the absolute path is the fallback for a project opened wher
 still live at the old location. Missing files are reported, and the rest of the project
 still opens.
 
-Open a project from the command line:
+Open a project or a legacy library from the command line:
 
 ```powershell
 .\DubStemMix.exe "D:\Sets\Sunday dub.dubstem"
+.\DubStemMix.exe "D:\Music\Reggae Old School\Biblioteca 01.dubset"
 ```
+
+## Library and playlists (.dubset)
+
+DubStemMix reads and writes the original **Dub Machine Mix Library 2** playlist format
+used by the legacy player: a `.dubset` text file with a header, a mode number, a song
+count and one line per song holding the quoted source audio path, the quoted stems
+folder, a flag and the duration in seconds. Both LF and CRLF files and UTF-8 with or
+without BOM are accepted; escaping (`\\` and `\"`) is preserved and saves keep the format
+with UTF-8 without BOM and LF line endings, in place. The file is the playlist: no sidecar
+database is created.
+
+- **Song lines.** The source file name is split on the first ` - ` into artist and title
+  (`Alton Ellis - Baby I Love You.mp3` → `Alton Ellis`, `Baby I Love You`); a name without
+  that separator is shown as the title. A song has **STEMS** when its stems folder holds
+  all four files `drums.wav`, `bass.wav`, `other.wav` and `vocals.wav`, **SPLIT** when the
+  source file exists but the stems are missing or incomplete, and **MISSING** when
+  neither is usable.
+- **Library drawer.** Press **LIBRARY** in the header or `Ctrl+L`. The drawer shows the
+  library name, counts (songs, with stems, without stems, missing) and the numbered
+  playlist with a status badge per song. The last opened library is reopened on the next
+  launch, and a `.dubset` path passed on the command line opens it directly.
+- **Playing.** Double-click a **STEMS** song, press `Enter`, or select it and press
+  **LOAD SELECTED** to load its four stems onto strips 1–4. The title becomes
+  `Artist — Title` and the original source file is kept as the project's `pool` song.
+- **Preparing songs.** Select a **SPLIT** song and press **SPLIT SONG** to run the same
+  `htdemucs_ft` separation as the sidebar split zone. When it finishes, the entry's stems
+  folder is updated, the `.dubset` is saved and the session opens with the four stems.
+  If the session changed while the split ran and you choose to keep the current session,
+  the library entry is still updated and saved.
+- **Editing.** **OPEN…** opens another `.dubset`; **ADD SONGS…** appends audio files
+  (duplicates are skipped, durations are probed) and saves; **SAVE** writes the library;
+  ▲/▼ move the selected song and save the new order.
+- **Auto-advance.** With **LOOP** off, when a library song reaches its end the next song
+  in playlist order that has all four stems is loaded and played; entries without stems
+  are skipped and the playlist stops at the end. With LOOP on, the current song repeats.
+
+## Audio settings and devices
+
+Press **AUDIO** in the header, `Ctrl+,` or `F4` to open the audio settings window.
+
+- **Output device.** Lists the system default first, then active WASAPI shared render
+  endpoints and WinMM output devices, each labelled with its backend (`WASAPI shared` or
+  `WinMM`); duplicate names get a numeric suffix. **REFRESH** rescans devices without
+  closing the window.
+- **Input device.** Lists capture devices from WASAPI shared mode and WinMM the same way.
+  Selecting one opens it for the live **LEVEL** meter (peak in dBFS) only. The chosen
+  input is shown as `IN · <device>` in the sidebar. Input audio is not mixed into the
+  console or recorded; live input mixing is not part of this version.
+- **Buffer.** 256, 512 or 1024 frames at the engine sample rate (default 512), with the
+  equivalent latency shown in milliseconds. Smaller buffers lower latency; larger buffers
+  are safer on a busy machine. The requested WASAPI shared latency is at least one 10 ms
+  period, and WinMM uses three buffers.
+- **Apply.** **APPLY** saves the choices in `settings.json` and applies them immediately.
+  Changing the output device or buffer pauses playback with the normal fade, closes the
+  old output and opens the chosen one. A selected WASAPI endpoint is opened in shared
+  mode, resampling to the endpoint's mix rate and handling mono or stereo mix formats.
+  If the chosen endpoint cannot be opened (for example it was unplugged), the app falls
+  back to the system default through WASAPI shared, then WinMM, marks the sidebar status
+  as fallback and reports the error. The sidebar also shows the backend, buffer size and
+  latency in use.
 
 ## Settings and diagnostics
 
 | Path | Contents |
 |---|---|
-| `%APPDATA%\DubStemMix\settings.json` | Last project/stem/recording folders, optional `stemsFolder` and up to eight recent projects |
+| `%APPDATA%\DubStemMix\settings.json` | Last project/stem/recording/library paths, optional `stemsFolder`, output and input device ids/names, `AudioBufferFrames`, and up to eight recent projects |
 | `%LOCALAPPDATA%\DubStemMix\crash.log` | Startup and unhandled-exception log |
 | `%USERPROFILE%\Music\DubStemMix Recordings` | Default recording folder |
 | `%LOCALAPPDATA%\DubStemMix\Recordings` | Recording fallback when Music/Documents are protected or unwritable |
@@ -253,8 +340,8 @@ Open a project from the command line:
 | `%LOCALAPPDATA%\DubStemMix\Stems` | Stems fallback when Music/Documents are protected or unwritable |
 
 If the app does not start, read the crash log first. If the settings file is corrupt, close
-the app and rename it; the next launch recreates it with defaults. Projects and recordings
-are not touched.
+the app and rename it; the next launch recreates it with defaults. Projects, libraries and
+recordings are not touched.
 
 ## Build from source
 
@@ -296,23 +383,24 @@ GNU make is optional. Every target exists in both forms:
 `make run` compiles and runs from source; use it while developing. `make run-exe` starts the
 last published `artifacts/publish/<runtime>/DubStemMix.exe` in a new process and returns to
 the shell, so run `make publish` first if the exe is missing or the source changed. Both can
-open a project directly:
+open a project or a `.dubset` library directly:
 
 ```powershell
 make run-exe PROJECT="C:\Music\song.dubstem"
 .\make.cmd run-exe -Project "C:\Music\song.dubstem"
+.\make.cmd run-exe -Project "C:\Music\Reggae Old School\Biblioteca 01.dubset"
 ```
 
 `make package` builds a self-contained single-file `win-x64` release into
 `artifacts/publish/win-x64` and writes
-`artifacts/DubStemMix-<version>-win-x64.zip`. The default version is `0.2.1` in the
+`artifacts/DubStemMix-<version>-win-x64.zip`. The default version is `0.3.0` in the
 Makefile, `make.ps1` and `Directory.Build.props`; pass `VERSION=...` (make) or
 `-Version ...` (PowerShell) to override it. The publish carries the ONNX Runtime and
 DirectML native libraries next to the app (or inside the single-file bundle).
 
 ### Tests
 
-The core suite has **86 tests** and needs no sound card, MIDI port, window or network. It
+The core suite has **105 tests** and needs no sound card, MIDI port, window or network. It
 covers:
 
 - the delay, reverb, phaser, limiter, master kills, dubplate filter and instrument kernels;
@@ -324,6 +412,10 @@ covers:
 - MIDI profile decoding and soft takeover;
 - project round-trips, relative-path resolution, missing-file handling and forward-compatible
   extra keys;
+- legacy `.dubset` parsing (LF/CRLF, BOM, escapes, Unicode, malformed line numbers,
+  truncated libraries), round-trip saving, artist/title parsing, stem-folder resolution and
+  next-prepared selection;
+- audio buffer sizes, normalization, WASAPI/WinMM latency math and song duration probing;
 - silent master blocks while paused, so recording a stopped console still produces valid audio;
 - separation windowing and overlap-add identity, chunk counts, bag row selection, decoding
   and resampling to 44.1 kHz stereo, float WAV writing, pinned model catalog metadata,
@@ -341,8 +433,8 @@ warnings as errors.
 
 | Project | Responsibility |
 |---|---|
-| `src/DubStemMix.Core` | Models, DSP, audio engine, mix state and snapshots, surface controller, MIDI profile, project and file references, stem separation pipeline (`Separation`: decoder/writer, overlap-add, ONNX Runtime separator, model catalog/store, separation job). No WPF, no output device. |
-| `src/DubStemMix.App` | WPF console, view models, custom controls, WASAPI/WinMM output, MIDImix service, WAV recorder, split/download flow, settings. |
+| `src/DubStemMix.Core` | Models, DSP, audio engine, mix state and snapshots, surface controller, MIDI profile, project and file references, legacy `.dubset` library reader/writer (`LegacyLibrary`), audio buffer options and song duration probe, stem separation pipeline (`Separation`: decoder/writer, overlap-add, ONNX Runtime separator, model catalog/store, separation job). No WPF, no output device. |
+| `src/DubStemMix.App` | WPF console, view models, custom controls, library drawer, audio settings window (`SettingsWindow`), device catalog, WASAPI/WinMM output, input monitor, MIDImix service, WAV recorder, split/download flow, settings. |
 | `tests/DubStemMix.Core.Tests` | xUnit tests for everything above the WPF layer, including the separation pipeline with fake separators and fake catalogs. |
 
 The audio callback reads one immutable `MixSnapshot`; the UI mutates `MixState` and
@@ -353,7 +445,10 @@ publishes a new snapshot. The callback never allocates, locks or touches the dis
 
 | Symptom | What to check |
 |---|---|
-| No sound, but the app says the audio device is online | Check the Windows output device and the master fader. The meters are pre-master for strips and post-master for the master pair. |
+| No sound, but the app says the audio device is online | Check the Windows output device, the master fader and the device chosen in **AUDIO** (`Ctrl+,`). The meters are pre-master for strips and post-master for the master pair. |
+| The sidebar says "(fallback)" next to the output device | The chosen output could not be opened (unplugged, in use or unavailable), so the app fell back to the system default. Reconnect it and press **APPLY** again in **AUDIO**. |
+| An input device shows no level in **AUDIO** | Check the device is connected and not muted, Windows microphone privacy permission for desktop apps, and that the right input is selected. The input is metered only; it is not mixed or recorded. |
+| A library song says MISSING or SPLIT | **MISSING**: neither the source file nor all four stem WAVs are where the `.dubset` says. **SPLIT**: the source exists but the stems folder lacks some of `drums.wav`, `bass.wav`, `other.wav`, `vocals.wav`; run **SPLIT SONG**. |
 | "MIDImix not found" | Plug the controller in, wait two seconds, and check Windows sees it as `MIDI Mix`. Close other apps that may have exclusive MIDI access. |
 | A fader moves the wrong strip | You are on the FX or MASTER page; the knobs change meaning, but the faders keep their strip. Press BANK LEFT to return to MIX. |
 | A knob does nothing at first | Soft takeover. Turn it until it reaches the screen value; the on-screen arc shows the direction. |

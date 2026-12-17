@@ -18,13 +18,16 @@ and issue-first contributions.
    should be able to load stems and perform without opening a manual.
 2. **Native, local, offline.** The Windows app is C#/.NET 8 and WPF. It does not embed a
    browser, a cloud service or a telemetry client. Audio files never leave the machine.
-3. **Version 0.2 scope.** Six stem strips, two effect-return strips, the Akai MIDImix
+3. **Version 0.3 scope.** Six stem strips, two effect-return strips, the Akai MIDImix
    mapping, the built-in tape delay, plate/spring reverb, phaser, flanger, siren,
-   syndrum, master kills and limiter, stereo WAV recording, `.dubstem` projects, and
-   stem separation with `htdemucs_ft` after an explicit, user-approved model download.
-4. **Explicit non-goals for 0.2.** AU/VST hosting, a batch separation queue, MIDI learn,
-   remote control, a plugin marketplace and a macOS-compatible UI. Adding one requires a
-   new version and an amendment to this document.
+   syndrum, master kills and limiter, stereo WAV recording, `.dubstem` projects,
+   stem separation with `htdemucs_ft` after an explicit, user-approved model download,
+   legacy `.dubset` library playlists with auto-advance, and an audio settings window
+   for output device, input device (metered only in this version) and output buffer.
+4. **Explicit non-goals for 0.3.** AU/VST hosting, live input mixing or input recording,
+   a batch separation queue, MIDI learn, remote control, a plugin marketplace and a
+   macOS-compatible UI. Adding one requires a new version and an amendment to this
+   document.
 5. **Never break a show.** No modal dialog may appear because of a background meter,
    a MIDI message or a device poll. Loading or rewiring that would stop playback is a
    deliberate user action, announced before it happens.
@@ -60,6 +63,8 @@ and issue-first contributions.
    new `ControllerProfile`, not a new branch in the mixer.
 8. **Devices fail softly.** A missing MIDImix, an unplugged interface or an exclusive-mode
    audio device becomes a visible status and a log line, never an unhandled exception.
+   Output uses the chosen endpoint, buffer and backend when available and falls back to
+   the system default; input capture is metered only and never blocks playback.
 9. **Paths survive moving a project.** A file reference stores a path relative to the
    document first and an absolute path second. Resolution tries the relative path first.
 10. **Persistence is forward compatible.** Unknown JSON keys are preserved when a project
@@ -68,6 +73,9 @@ and issue-first contributions.
     test. Internal helpers stay internal.
 12. **No hidden global state.** Settings live in one service, with one documented folder.
     Tests must not depend on the developer's `%APPDATA%`.
+13. **Legacy libraries stay compatible.** `.dubset` files are read and written in place in
+    the original "Dub Machine Mix Library 2" format (UTF-8 without BOM, LF line endings,
+    `\\` and `\"` escapes); no sidecar database replaces the file.
 
 ## III. Tests
 
@@ -84,7 +92,7 @@ and issue-first contributions.
    decoding are expected to be effectively fully covered. Chasing a percentage is not.
 7. **Test names describe behaviour**, for example
    `MasterKills_RemoveOnlyTheirBand_NotTheWholeSignal`.
-8. **Version 0.2 ships with at least 75 core tests.** Adding a feature must not reduce
+8. **Version 0.3 ships with at least 105 core tests.** Adding a feature must not reduce
    that number.
 
 ## IV. Workflow
@@ -118,8 +126,8 @@ and issue-first contributions.
    target is also available in `make.ps1`/`make.cmd` for machines without GNU make.
 3. **English for code, comments, commits and repository docs.** User support may be
    offered in Spanish or any language the maintainer speaks.
-4. **Document the limits.** The README says what 0.2 does not do, so nobody expects AU/VST
-   plugins, a batch separation queue or an installer.
+4. **Document the limits.** The README says what 0.3 does not do, so nobody expects AU/VST
+   plugins, live input mixing, a batch separation queue or an installer.
 5. **Version and changelog are explicit.** Releases follow SemVer; `CHANGELOG.md` records
    user-visible changes, not a raw commit list.
 6. **Diagnostics are documented.** The crash log, settings file and recordings folder have
@@ -139,7 +147,8 @@ and issue-first contributions.
    changed asks again. Clearing a strip can be undone by reloading its file. Downloading
    separation models requires explicit consent that shows size, source and license status.
 5. **Keyboard parity.** Space plays, `S` stops, `R` records, `Esc` panics, `Home` rewinds,
-   `Ctrl+O/S/N` open, save and create. New performance actions must have a key.
+   `Ctrl+O/S/N` open, save and create, `Ctrl+L` toggles the library drawer and `Ctrl+,`
+   or `F4` opens the audio settings. New performance actions must have a key.
 6. **The window is responsive down to 1060 × 620 DIPs** and starts maximized. Controls do
    not overlap or clip at the supported scales.
 
@@ -180,6 +189,6 @@ and issue-first contributions.
 
 ---
 
-*Last revised: 2026-12-16 (0.2: stem separation, explicit model download and project pool).
+*Last revised: 2026-12-17 (0.3: legacy `.dubset` library playlists, audio settings window, input metering and output buffer selection).
 The original DubStemMix is MIT-licensed by Yoan Bernabeu; this Windows port keeps the
 license, the notices and the credit.*

@@ -13,7 +13,7 @@
     .\make.ps1 run
     .\make.ps1 run-exe
     .\make.ps1 run-exe -Project 'C:\Music\song.dubstem'
-    .\make.ps1 package -Version 0.2.1
+    .\make.ps1 package -Version 0.3.0
 #>
 [CmdletBinding()]
 param(
@@ -25,7 +25,7 @@ param(
 
     [string] $Runtime = 'win-x64',
 
-    [string] $Version = '0.2.1',
+    [string] $Version = '0.3.0',
 
     [string] $Project = ''
 )
@@ -162,7 +162,7 @@ function Show-Help {
     Write-Host '  .\make.cmd info          Show the .NET SDK and OS in use'
     Write-Host ''
     Write-Host "  SDK: $script:Dotnet"
-    Write-Host '  Options: -Configuration Release, -Runtime win-x64, -Version 0.2.1, -Project <file>'
+    Write-Host '  Options: -Configuration Release, -Runtime win-x64, -Version 0.3.0, -Project <file>'
 }
 
 switch ($Target.ToLowerInvariant()) {

@@ -52,6 +52,29 @@ public partial class MainWindow : Window, IDisposable
     /// <summary>Opens a project passed on the command line, e.g. a .dubstem double-click.</summary>
     public void OpenProject(string path) => _viewModel.OpenProject(path);
 
+    /// <summary>Opens a legacy .dubset library passed on the command line or by the shell.</summary>
+    public void OpenLibrary(string path) => _viewModel.OpenLibrary(path);
+
+    private void OnLibrarySongDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBox list
+            && e.OriginalSource is DependencyObject source
+            && ItemsControl.ContainerFromElement(list, source) is ListBoxItem)
+        {
+            _viewModel.LoadSelectedLibrarySong();
+            e.Handled = true;
+        }
+    }
+
+    private void OnLibrarySongKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _viewModel.LoadSelectedLibrarySong();
+            e.Handled = true;
+        }
+    }
+
     private void OnChooseStemsClick(object sender, RoutedEventArgs e) =>
         _viewModel.LoadStemDialogIntoFreeStrip();
 
@@ -149,6 +172,14 @@ public partial class MainWindow : Window, IDisposable
                     _viewModel.NewProject();
                     e.Handled = true;
                     break;
+                case Key.L:
+                    _viewModel.ToggleLibrary();
+                    e.Handled = true;
+                    break;
+                case Key.OemComma:
+                    _viewModel.OpenAudioSettings();
+                    e.Handled = true;
+                    break;
             }
 
             return;
@@ -156,6 +187,10 @@ public partial class MainWindow : Window, IDisposable
 
         switch (e.Key)
         {
+            case Key.F4:
+                _viewModel.OpenAudioSettings();
+                e.Handled = true;
+                break;
             case Key.Space:
                 _viewModel.TogglePlay();
                 e.Handled = true;

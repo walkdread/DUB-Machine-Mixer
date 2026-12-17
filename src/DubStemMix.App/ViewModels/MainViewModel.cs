@@ -69,16 +69,41 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private int _tick;
     private bool _hitHeld;
     private bool _lastRoll;
+    private string _outputDeviceId = AudioDeviceCatalog.DefaultId;
+    private string _outputDeviceName = "System default";
+    private string _inputDeviceId = AudioDeviceCatalog.DefaultId;
+    private string _inputDeviceName = "System default";
+    private int _bufferFrames = AudioBufferOptions.DefaultFrames;
+    private string _inputName = "System default";
+    private string _inputDetail = string.Empty;
+    private LegacyLibrary? _library;
+    private string _libraryPath = string.Empty;
+    private LegacyLibraryEntry? _currentLibraryEntry;
+    private LibrarySongViewModel? _selectedLibrarySong;
+    private bool _isLibraryOpen;
 
     public MainViewModel()
     {
         _settings = SettingsService.Load();
+        _outputDeviceId = string.IsNullOrWhiteSpace(_settings.OutputDeviceId)
+            ? AudioDeviceCatalog.DefaultId
+            : _settings.OutputDeviceId;
+        _outputDeviceName = string.IsNullOrWhiteSpace(_settings.OutputDeviceName)
+            ? "System default"
+            : _settings.OutputDeviceName;
+        _inputDeviceId = string.IsNullOrWhiteSpace(_settings.InputDeviceId)
+            ? AudioDeviceCatalog.DefaultId
+            : _settings.InputDeviceId;
+        _inputDeviceName = string.IsNullOrWhiteSpace(_settings.InputDeviceName)
+            ? "System default"
+            : _settings.InputDeviceName;
+        _bufferFrames = AudioBufferOptions.Normalize(_settings.AudioBufferFrames);
         AudioDeviceInfo device = AudioOutputService.ProbeDefaultDevice();
         Engine = new AudioEngine(device.SampleRate);
         State = new MixState();
         Controller = new SurfaceController(State);
         _audio = new AudioOutputService();
-        _audio.Start(Engine, device.DeviceName);
+        _audio.Start(Engine, device, new AudioOutputRequest(_outputDeviceId, _outputDeviceName, _bufferFrames));
         _recorder = new WavRecorder(Engine);
         _modelStore = new ModelStore(ModelStore.DefaultDirectory);
 
@@ -122,6 +147,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             IsPlaying = false;
             UpdateClock();
+            AutoAdvanceLibrary();
         });
 
         BuildCommands();
@@ -141,11 +167,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _meterTimer.Start();
 
         UpdateMidiStatus();
-        UpdateAudioStatus(device);
+        UpdateAudioStatus();
+        UpdateInputStatus();
         UpdateModelStatus();
         RefreshPage();
         ApplySnapshot();
         RefreshLeds();
+        if (!string.IsNullOrWhiteSpace(_settings.LastLibraryPath) && File.Exists(_settings.LastLibraryPath))
+        {
+            TryOpenLibrary(_settings.LastLibraryPath, showErrors: false);
+        }
     }
 
     public AudioEngine Engine { get; }
@@ -154,6 +185,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<StripViewModel> Strips { get; } = [];
     public ObservableCollection<BusViewModel> Buses { get; }
     public ObservableCollection<RecentProject> RecentProjects { get; } = [];
+    public ObservableCollection<LibrarySongViewModel> LibrarySongs { get; } = [];
 
     public ICommand PlayPauseCommand { get; private set; } = null!;
     public ICommand StopCommand { get; private set; } = null!;
@@ -177,6 +209,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand RenameStemCommand { get; private set; } = null!;
     public ICommand SplitSongCommand { get; private set; } = null!;
     public ICommand CancelSeparationCommand { get; private set; } = null!;
+    public ICommand OpenLibraryCommand { get; private set; } = null!;
+    public ICommand ToggleLibraryCommand { get; private set; } = null!;
+    public ICommand CloseLibraryCommand { get; private set; } = null!;
+    public ICommand AddLibrarySongsCommand { get; private set; } = null!;
+    public ICommand SaveLibraryCommand { get; private set; } = null!;
+    public ICommand LoadLibrarySongCommand { get; private set; } = null!;
+    public ICommand SplitLibrarySongCommand { get; private set; } = null!;
+    public ICommand MoveLibrarySongUpCommand { get; private set; } = null!;
+    public ICommand MoveLibrarySongDownCommand { get; private set; } = null!;
+    public ICommand OpenAudioSettingsCommand { get; private set; } = null!;
 
     public MixSnapshot Snapshot => Engine.Snapshot;
 
@@ -385,6 +427,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(CanSplit));
                 (SplitSongCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 (CancelSeparationCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                (SplitLibrarySongCommand as RelayCommand)?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -433,6 +476,63 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _audioDetail;
         private set => SetProperty(ref _audioDetail, value);
+    }
+
+    public string InputName
+    {
+        get => _inputName;
+        private set => SetProperty(ref _inputName, value);
+    }
+
+    public string InputDetail
+    {
+        get => _inputDetail;
+        private set => SetProperty(ref _inputDetail, value);
+    }
+
+    public bool IsLibraryOpen
+    {
+        get => _isLibraryOpen;
+        private set => SetProperty(ref _isLibraryOpen, value);
+    }
+
+    public bool HasLibrary => _library is not null;
+    public bool ShowLibraryEmpty => LibrarySongs.Count == 0;
+    public string LibraryTitle => _library is null ? "NO LIBRARY OPEN" : Path.GetFileName(_libraryPath).ToUpperInvariant();
+
+    public string LibraryEmptyText => _library is null
+        ? "Open a .dubset library to see its playlist"
+        : "This library is empty · add songs";
+
+    public string LibrarySummary
+    {
+        get
+        {
+            if (_library is null)
+            {
+                return "OPEN OR CREATE A PLAYLIST";
+            }
+
+            int total = LibrarySongs.Count;
+            int ready = LibrarySongs.Count(song => song.HasStems);
+            int split = LibrarySongs.Count(song => song.CanSplit);
+            int missing = LibrarySongs.Count(song => song.IsMissing);
+            string text = $"{total} SONG{(total == 1 ? "" : "S")} · {ready} WITH STEMS · {split} WITHOUT STEMS";
+            return missing > 0 ? text + $" · {missing} MISSING" : text;
+        }
+    }
+
+    public LibrarySongViewModel? SelectedLibrarySong
+    {
+        get => _selectedLibrarySong;
+        set
+        {
+            if (SetProperty(ref _selectedLibrarySong, value))
+            {
+                (LoadLibrarySongCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                (SplitLibrarySongCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     public int SelectedStrip
@@ -880,6 +980,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 RefreshAllUi();
                 RefreshLeds();
                 IsPlaying = false;
+                _currentLibraryEntry = null;
                 MarkDirty();
                 OnPropertyChanged(nameof(StemSummary));
                 Notice = $"Loaded {loadedCount} stem{(loadedCount == 1 ? "" : "s")}";
@@ -918,6 +1019,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ApplySnapshot();
         RefreshAllUi();
         IsPlaying = false;
+        _currentLibraryEntry = null;
         MarkDirty();
         OnPropertyChanged(nameof(StemSummary));
         Notice = $"Strip {strip + 1} cleared";
@@ -976,7 +1078,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SplitSong(paths[0]);
     }
 
-    public void SplitSong(string path)
+    public void SplitSong(string path) => StartSplitSong(path, null);
+
+    public void SplitSelectedLibrarySong()
+    {
+        if (_selectedLibrarySong is not { } song)
+        {
+            Notice = "Select a song in the library first";
+            return;
+        }
+
+        if (song.HasStems)
+        {
+            Notice = $"{song.Title} already has stems";
+            return;
+        }
+
+        if (!song.SourceExists)
+        {
+            Notice = $"Source file missing: {song.Entry.SourceFileName}";
+            return;
+        }
+
+        StartSplitSong(song.Entry.SourcePath, song.Entry);
+    }
+
+    private void StartSplitSong(string path, LegacyLibraryEntry? libraryEntry)
     {
         if (SeparationActive)
         {
@@ -1019,10 +1146,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _splitStartedUtc = DateTime.UtcNow;
         SeparationActive = true;
         SeparationProgress = 0;
+        string title = libraryEntry?.DisplayTitle ?? StemLoader.NameFromFile(path);
         SeparationStatus = download
             ? $"Downloading engine · 0 / {Megabytes(ModelCatalog.TotalBytes)} MB"
-            : $"Splitting {StemLoader.NameFromFile(path)} · starting…";
-        _ = RunSeparationAsync(path, revision, download, cts);
+            : $"Splitting {title} · starting…";
+        _ = RunSeparationAsync(path, revision, download, cts, libraryEntry);
     }
 
     public void CancelSeparation()
@@ -1048,10 +1176,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
-    private async Task RunSeparationAsync(string path, int revision, bool download, CancellationTokenSource cts)
+    private async Task RunSeparationAsync(string path, int revision, bool download, CancellationTokenSource cts,
+        LegacyLibraryEntry? libraryEntry)
     {
         CancellationToken token = cts.Token;
-        string title = StemLoader.NameFromFile(path);
+        string title = libraryEntry?.DisplayTitle ?? StemLoader.NameFromFile(path);
         try
         {
             if (download)
@@ -1101,7 +1230,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await LoadSeparatedAsync(result, path, title, revision);
+            await LoadSeparatedAsync(result, path, title, revision, libraryEntry);
         }
         catch (OperationCanceledException)
         {
@@ -1135,11 +1264,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>New session: the four stems in order on strips 1 to 4, the original kept in the project pool.</summary>
-    private async Task LoadSeparatedAsync(SeparationResult result, string source, string title, int revision)
+    private async Task LoadSeparatedAsync(SeparationResult result, string source, string title, int revision,
+        LegacyLibraryEntry? libraryEntry)
     {
         if (_sessionRevision != revision && _dirty && !ConfirmDiscardChanges())
         {
-            Notice = "Split finished · current session kept";
+            if (libraryEntry is not null)
+            {
+                libraryEntry.StemsFolder = result.Folder;
+                RefreshLibrarySongs();
+                Notice = TrySaveLibrary(out string? libraryError)
+                    ? "Split finished · current session kept · library updated"
+                    : $"Split finished · current session kept · could not save library: {libraryError}";
+            }
+            else
+            {
+                Notice = "Split finished · current session kept";
+            }
+
             return;
         }
 
@@ -1190,6 +1332,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Notice = result.Reused
             ? $"Loaded cached stems · {title}"
             : "Split complete · 4 stems on strips 1–4";
+
+        if (libraryEntry is not null)
+        {
+            libraryEntry.StemsFolder = result.Folder;
+            _currentLibraryEntry = libraryEntry;
+            RefreshLibrarySongs();
+            Notice = TrySaveLibrary(out string? libraryError)
+                ? $"Split complete · library updated · {title}"
+                : $"Split complete · could not save library: {libraryError}";
+        }
 
         if (errors.Count > 0)
         {
@@ -1376,6 +1528,368 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             MessageBox.Show(string.Join("\n", errors), "Some stems could not be loaded",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    public void ToggleLibrary() => IsLibraryOpen = !IsLibraryOpen;
+
+    public void OpenLibraryDialog()
+    {
+        string initial = _libraryPath.Length > 0 ? Path.GetDirectoryName(_libraryPath) ?? string.Empty : string.Empty;
+        if (!Directory.Exists(initial) && !string.IsNullOrWhiteSpace(_settings.LastLibraryPath))
+        {
+            initial = Path.GetDirectoryName(_settings.LastLibraryPath) ?? string.Empty;
+        }
+
+        if (!Directory.Exists(initial))
+        {
+            initial = _settings.LastStemFolder ?? string.Empty;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open a Dub Machine Mix library",
+            Filter = "Dub Machine Mix library (*.dubset)|*.dubset|All files (*.*)|*.*",
+            InitialDirectory = Directory.Exists(initial) ? initial : string.Empty,
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            OpenLibrary(dialog.FileName);
+        }
+    }
+
+    public void OpenLibrary(string path)
+    {
+        if (!TryOpenLibrary(path, showErrors: true))
+        {
+            return;
+        }
+
+        IsLibraryOpen = true;
+        Notice = $"Library · {Path.GetFileName(_libraryPath)} · {LibrarySongs.Count} songs";
+    }
+
+    /// <summary>Loads the legacy "Dub Machine Mix Library 2" file without touching the playing session.</summary>
+    private bool TryOpenLibrary(string path, bool showErrors)
+    {
+        LegacyLibrary library;
+        try
+        {
+            library = LegacyLibrary.Load(path);
+        }
+        catch (Exception error)
+        {
+            if (showErrors)
+            {
+                Notice = $"Could not open library: {error.Message}";
+                MessageBox.Show(error.Message, "Could not open the library", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            return false;
+        }
+
+        _library = library;
+        _libraryPath = Path.GetFullPath(path);
+        _currentLibraryEntry = null;
+        _settings.LastLibraryPath = _libraryPath;
+        SettingsService.Save(_settings);
+        RefreshLibrarySongs();
+        return true;
+    }
+
+    private void RefreshLibrarySongs()
+    {
+        LegacyLibraryEntry? previous = _selectedLibrarySong?.Entry;
+        LibrarySongs.Clear();
+        if (_library is not null)
+        {
+            int number = 1;
+            foreach (LegacyLibraryEntry entry in _library.Entries)
+            {
+                LibrarySongs.Add(new LibrarySongViewModel(entry, number++));
+            }
+        }
+
+        LibrarySongViewModel? match = previous is null
+            ? null
+            : LibrarySongs.FirstOrDefault(song => ReferenceEquals(song.Entry, previous));
+        SelectedLibrarySong = match;
+        OnPropertyChanged(nameof(HasLibrary));
+        OnPropertyChanged(nameof(LibraryTitle));
+        OnPropertyChanged(nameof(LibrarySummary));
+        OnPropertyChanged(nameof(LibraryEmptyText));
+        OnPropertyChanged(nameof(ShowLibraryEmpty));
+    }
+
+    public void SaveLibrary()
+    {
+        if (_library is null)
+        {
+            Notice = "No library open";
+            return;
+        }
+
+        Notice = TrySaveLibrary(out string? error)
+            ? $"Library saved · {Path.GetFileName(_libraryPath)}"
+            : $"Could not save library: {error}";
+    }
+
+    private bool TrySaveLibrary(out string? error)
+    {
+        error = null;
+        if (_library is null || string.IsNullOrWhiteSpace(_libraryPath))
+        {
+            return true;
+        }
+
+        try
+        {
+            _library.Save(_libraryPath);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            error = exception.Message;
+            return false;
+        }
+    }
+
+    public void AddLibrarySongsDialog()
+    {
+        if (_library is null)
+        {
+            OpenLibraryDialog();
+            return;
+        }
+
+        string initial = Path.GetDirectoryName(_libraryPath) ?? string.Empty;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Add songs to the library",
+            Filter = "Audio files (*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a)|*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a|All files (*.*)|*.*",
+            Multiselect = true,
+            InitialDirectory = Directory.Exists(initial) ? initial : string.Empty,
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            AddLibrarySongs(dialog.FileNames);
+        }
+    }
+
+    public void AddLibrarySongs(IEnumerable<string> files)
+    {
+        if (_library is null)
+        {
+            return;
+        }
+
+        int added = 0;
+        foreach (string file in files.Where(File.Exists))
+        {
+            string full = Path.GetFullPath(file);
+            if (_library.Entries.Any(entry =>
+                    string.Equals(entry.SourcePath, full, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            _library.Entries.Add(new LegacyLibraryEntry
+            {
+                SourcePath = full,
+                StemsFolder = string.Empty,
+                Flag = 1,
+                Duration = SongProbe.DurationSeconds(full),
+            });
+            added++;
+        }
+
+        if (added == 0)
+        {
+            Notice = "No new songs added";
+            return;
+        }
+
+        RefreshLibrarySongs();
+        Notice = TrySaveLibrary(out string? error)
+            ? $"Added {added} song{(added == 1 ? "" : "s")} to the library"
+            : $"Added to the list but could not save: {error}";
+    }
+
+    public void LoadSelectedLibrarySong()
+    {
+        if (_selectedLibrarySong is not { } song)
+        {
+            Notice = "Select a song in the library first";
+            return;
+        }
+
+        if (!song.HasStems)
+        {
+            Notice = song.SourceExists
+                ? $"{song.Title} has no stems yet · use SPLIT SONG"
+                : $"Source file missing: {song.Entry.SourceFileName}";
+            return;
+        }
+
+        _ = LoadLibrarySongAsync(song, confirm: true, autoPlay: false);
+    }
+
+    private async Task LoadLibrarySongAsync(LibrarySongViewModel song, bool confirm, bool autoPlay)
+    {
+        LegacyLibraryEntry entry = song.Entry;
+        if (!entry.HasStems)
+        {
+            return;
+        }
+
+        if (confirm && !ConfirmDiscardChanges())
+        {
+            return;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        CancellationToken token = _loadCts.Token;
+        Mouse.OverrideCursor = Cursors.Wait;
+        StopPlayback();
+        Notice = autoPlay ? $"Next song · {entry.Title}…" : $"Loading {entry.Title}…";
+
+        try
+        {
+            IReadOnlyList<StemTrack> loaded = await Task.Run(() =>
+            {
+                var tracks = new List<StemTrack>(StemKinds.All.Count);
+                foreach (LegacyStem stem in entry.ResolveStems().OrderBy(item => item.Kind.StripIndex()))
+                {
+                    token.ThrowIfCancellationRequested();
+                    tracks.Add(StemLoader.Load(stem.Path, stem.Kind.Label(), stem.Kind.StripIndex(),
+                        Engine.SampleRate, token));
+                }
+
+                return tracks;
+            }, token);
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            token.ThrowIfCancellationRequested();
+            bool loopPreference = _loop;
+            ResetSession();
+            _loop = loopPreference;
+            State.Loop = loopPreference;
+            OnPropertyChanged(nameof(Loop));
+            foreach (StemTrack track in loaded)
+            {
+                StripViewModel view = Strips[track.Strip];
+                view.Track = track;
+                State.Strips[track.Strip].HasTrack = true;
+                State.Strips[track.Strip].FileName = Path.GetFileName(track.Path);
+                State.Strips[track.Strip].Name = track.Name;
+                State.Strips[track.Strip].Fader = 0.8f;
+            }
+
+            Engine.SetTracks(loaded);
+            State.NotifyChanged();
+            ApplySnapshot();
+            RebuildWaveform();
+            RefreshAllUi();
+            RefreshLeds();
+            IsPlaying = false;
+            _poolSource = Path.GetFullPath(entry.SourcePath);
+            _projectPath = string.Empty;
+            Title = entry.DisplayTitle;
+            _currentLibraryEntry = entry;
+            MarkDirty();
+            SettingsService.Save(_settings);
+            OnPropertyChanged(nameof(ProjectFileLabel));
+            OnPropertyChanged(nameof(StemSummary));
+            Notice = autoPlay ? $"Next song · {entry.DisplayTitle}" : $"Loaded from library · {entry.DisplayTitle}";
+            if (autoPlay && Engine.HasTracks)
+            {
+                Engine.Play();
+                IsPlaying = Engine.IsPlaying;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another load or a new session replaced this one.
+        }
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                Notice = $"Could not load {entry.Title}: {error.Message}";
+                MessageBox.Show($"Could not load the stems for {entry.DisplayTitle}.\n\n{error.Message}",
+                    "DubStemMix", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+    }
+
+    /// <summary>At the end of a non-looping library song, plays the next prepared entry in list order.</summary>
+    private void AutoAdvanceLibrary()
+    {
+        if (_library is null || _currentLibraryEntry is null || _loop)
+        {
+            return;
+        }
+
+        int index = _library.Entries.IndexOf(_currentLibraryEntry);
+        if (index < 0)
+        {
+            return;
+        }
+
+        LegacyLibraryEntry? next = _library.NextPrepared(index);
+        if (next is null)
+        {
+            return;
+        }
+
+        LibrarySongViewModel? song = LibrarySongs.FirstOrDefault(item => ReferenceEquals(item.Entry, next));
+        if (song is not { CanLoad: true })
+        {
+            RefreshLibrarySongs();
+            song = LibrarySongs.FirstOrDefault(item => ReferenceEquals(item.Entry, next));
+        }
+
+        if (song is { CanLoad: true })
+        {
+            _ = LoadLibrarySongAsync(song, confirm: false, autoPlay: true);
+        }
+    }
+
+    private void MoveLibrarySong(LibrarySongViewModel? song, int delta)
+    {
+        song ??= _selectedLibrarySong;
+        if (_library is null || song is null)
+        {
+            return;
+        }
+
+        int index = _library.Entries.IndexOf(song.Entry);
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= _library.Entries.Count)
+        {
+            return;
+        }
+
+        (_library.Entries[index], _library.Entries[target]) = (_library.Entries[target], _library.Entries[index]);
+        LegacyLibraryEntry entry = song.Entry;
+        RefreshLibrarySongs();
+        SelectedLibrarySong = LibrarySongs.FirstOrDefault(item => ReferenceEquals(item.Entry, entry));
+        Notice = TrySaveLibrary(out string? error)
+            ? $"{entry.DisplayTitle} · position {target + 1}"
+            : $"Could not save library: {error}";
     }
 
     public void NewProject()
@@ -1573,6 +2087,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _sessionRevision++;
         _loadCts?.Cancel();
         _poolSource = string.Empty;
+        _currentLibraryEntry = null;
         Engine.ClearTracks();
         Engine.Pause();
         Engine.Seek(0);
@@ -1909,16 +2424,103 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MidiConnected));
     }
 
-    private void UpdateAudioStatus(AudioDeviceInfo device)
+    private void UpdateAudioStatus()
     {
         AudioOnline = _audio.Backend != "off";
         AudioName = _audio.Error is null ? _audio.DeviceName : $"{_audio.DeviceName} (fallback)";
         AudioDetail = _audio.Backend == "off"
             ? $"Audio offline · {_audio.Error}"
-            : $"{Engine.SampleRate / 1000.0:0.#} kHz · {_audio.Backend} · {_audio.LatencyMilliseconds} ms";
+            : $"{Engine.SampleRate / 1000.0:0.#} kHz · {_audio.Backend} · {_audio.BufferFrames} buf · {_audio.LatencyMilliseconds} ms";
         OnPropertyChanged(nameof(AudioName));
         OnPropertyChanged(nameof(AudioDetail));
         OnPropertyChanged(nameof(AudioOnline));
+    }
+
+    private void UpdateInputStatus()
+    {
+        bool isDefault = string.IsNullOrWhiteSpace(_inputDeviceId)
+                         || _inputDeviceId == AudioDeviceCatalog.DefaultId;
+        InputName = isDefault || string.IsNullOrWhiteSpace(_inputDeviceName)
+            ? "System default"
+            : _inputDeviceName;
+        string backend = _inputDeviceId.StartsWith(AudioDeviceIds.WinMmInputPrefix, StringComparison.Ordinal)
+            ? "WinMM"
+            : "WASAPI shared";
+        InputDetail = $"{backend} · monitor in AUDIO";
+    }
+
+    public void OpenAudioSettings()
+    {
+        var current = new AudioSettingsSelection(
+            _outputDeviceId, _outputDeviceName, _inputDeviceId, _inputDeviceName, _bufferFrames);
+        var window = new SettingsWindow(current, Engine.SampleRate);
+        if (Application.Current?.MainWindow is { } owner && !ReferenceEquals(owner, window))
+        {
+            window.Owner = owner;
+        }
+
+        if (window.ShowDialog() == true && window.Result is { } result)
+        {
+            ApplyAudioSettings(result);
+        }
+    }
+
+    public void ApplyAudioSettings(AudioSettingsSelection result)
+    {
+        int frames = AudioBufferOptions.Normalize(result.BufferFrames);
+        bool outputChanged = !string.Equals(_outputDeviceId, result.OutputDeviceId, StringComparison.Ordinal)
+                             || frames != _bufferFrames;
+        bool inputChanged = !string.Equals(_inputDeviceId, result.InputDeviceId, StringComparison.Ordinal);
+
+        _outputDeviceId = string.IsNullOrWhiteSpace(result.OutputDeviceId)
+            ? AudioDeviceCatalog.DefaultId
+            : result.OutputDeviceId;
+        _outputDeviceName = string.IsNullOrWhiteSpace(result.OutputDeviceName)
+            ? "System default"
+            : result.OutputDeviceName;
+        _inputDeviceId = string.IsNullOrWhiteSpace(result.InputDeviceId)
+            ? AudioDeviceCatalog.DefaultId
+            : result.InputDeviceId;
+        _inputDeviceName = string.IsNullOrWhiteSpace(result.InputDeviceName)
+            ? "System default"
+            : result.InputDeviceName;
+        _bufferFrames = frames;
+        _settings.OutputDeviceId = _outputDeviceId;
+        _settings.OutputDeviceName = _outputDeviceName;
+        _settings.InputDeviceId = _inputDeviceId;
+        _settings.InputDeviceName = _inputDeviceName;
+        _settings.AudioBufferFrames = _bufferFrames;
+        SettingsService.Save(_settings);
+
+        if (inputChanged)
+        {
+            UpdateInputStatus();
+        }
+
+        if (outputChanged)
+        {
+            if (Engine.IsPlaying)
+            {
+                Engine.Pause();
+                IsPlaying = false;
+            }
+
+            _audio.Dispose();
+            _audio.Start(Engine, AudioOutputService.ProbeDefaultDevice(),
+                new AudioOutputRequest(_outputDeviceId, _outputDeviceName, _bufferFrames));
+            UpdateAudioStatus();
+            Notice = _audio.Backend == "off"
+                ? $"Audio offline · {_audio.Error}"
+                : $"Audio output · {_audio.DeviceName} · {_audio.Backend} · {_bufferFrames} frames";
+        }
+        else if (inputChanged)
+        {
+            Notice = $"Input device · {InputName}";
+        }
+        else
+        {
+            Notice = "Audio settings saved";
+        }
     }
 
     private void RefreshLeds()
@@ -1988,6 +2590,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         });
         SplitSongCommand = new RelayCommand(SplitSongDialog, () => CanSplit);
         CancelSeparationCommand = new RelayCommand(CancelSeparation, () => SeparationActive);
+        OpenLibraryCommand = new RelayCommand(OpenLibraryDialog);
+        ToggleLibraryCommand = new RelayCommand(ToggleLibrary);
+        CloseLibraryCommand = new RelayCommand(() => IsLibraryOpen = false);
+        AddLibrarySongsCommand = new RelayCommand(AddLibrarySongsDialog);
+        SaveLibraryCommand = new RelayCommand(SaveLibrary);
+        LoadLibrarySongCommand = new RelayCommand(LoadSelectedLibrarySong,
+            () => SelectedLibrarySong is { CanLoad: true });
+        SplitLibrarySongCommand = new RelayCommand(SplitSelectedLibrarySong,
+            () => CanSplit && SelectedLibrarySong is { CanSplit: true });
+        MoveLibrarySongUpCommand = new RelayCommand(
+            parameter => MoveLibrarySong(parameter as LibrarySongViewModel, -1));
+        MoveLibrarySongDownCommand = new RelayCommand(
+            parameter => MoveLibrarySong(parameter as LibrarySongViewModel, 1));
+        OpenAudioSettingsCommand = new RelayCommand(OpenAudioSettings);
     }
 
     private void Dispatch(Action action)

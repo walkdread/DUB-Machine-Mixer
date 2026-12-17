@@ -4,6 +4,44 @@ All notable changes to DubStemMix for Windows are recorded here. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-12-17
+
+Legacy library playlists and audio device selection.
+
+### Added
+
+- Legacy **Dub Machine Mix Library 2** playlists (`.dubset`): a LIBRARY drawer
+  (`Ctrl+L`) lists the songs, artist/title, duration and whether each one has stems,
+  is ready to split or is missing. Open a library, add songs, save it in place, reorder
+  songs, load a song's four stems onto strips 1–4 (double-click, Enter or LOAD SELECTED)
+  and split an unprepared song from the library with SPLIT SONG. A finished split records
+  its stems folder in the entry and saves the `.dubset`, and the last library is reopened
+  on the next launch. A `.dubset` path can also be passed on the command line.
+- **Auto-advance** for library songs: with LOOP off, reaching the end of a prepared song
+  loads and plays the next prepared entry in playlist order; songs without stems are
+  skipped.
+- **AUDIO settings** (`AUDIO`, `Ctrl+,` or `F4`): pick the output device (WASAPI shared
+  endpoints or WinMM devices, plus system default), pick an input device and choose the
+  output buffer (256, 512 or 1024 frames, with latency in milliseconds). Choices are
+  saved in `settings.json` and applied immediately; changing the output stops playback
+  cleanly and reopens the device.
+- Output to a chosen WASAPI endpoint now resamples to the endpoint's mix rate and handles
+  mono or multichannel mix formats; if the chosen device fails or has been unplugged it
+  falls back to the system default and reports the fallback in the sidebar.
+- Input device selection with a live peak meter in the AUDIO window and an `IN ·` status
+  row in the sidebar. The input is metered only in this version; live input mixing is
+  not included.
+- 19 hardware-free tests (105 total): 14 for `.dubset` parsing, escaping, error line
+  numbers, round-trip saving, title/artist parsing, stem resolution and next-prepared
+  selection; 5 for buffer sizes, latency math and song duration probing.
+
+### Changed
+
+- Sidebar audio status shows the output device, backend, buffer size and latency, and
+  adds the selected input device below it.
+- Splitting a song from the library keeps the library entry in sync even when the split
+  finishes after the current session changed and you choose to keep that session.
+
 ## [0.2.1] — 2026-12-16
 
 Audio quality and transport fixes, found by regression testing the playback path.

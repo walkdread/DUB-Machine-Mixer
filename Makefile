@@ -5,7 +5,7 @@
 #
 # Override anything on the command line, e.g.:
 #   make test CONFIG=Release
-#   make package VERSION=0.2.1
+#   make package VERSION=0.3.0
 
 DOTNET ?= $(if $(wildcard .dotnet/dotnet.exe),.dotnet/dotnet.exe,$(if $(wildcard ../.dotnet/dotnet.exe),../.dotnet/dotnet.exe,dotnet))
 SOLUTION := DubStemMix.sln
@@ -13,7 +13,7 @@ APP := src/DubStemMix.App/DubStemMix.App.csproj
 TESTS := tests/DubStemMix.Core.Tests/DubStemMix.Core.Tests.csproj
 CONFIG ?= Debug
 RUNTIME ?= win-x64
-VERSION ?= 0.2.1
+VERSION ?= 0.3.0
 PUBLISH_DIR := artifacts/publish/$(RUNTIME)
 EXE := $(PUBLISH_DIR)/DubStemMix.exe
 ZIP := artifacts/DubStemMix-$(VERSION)-$(RUNTIME).zip

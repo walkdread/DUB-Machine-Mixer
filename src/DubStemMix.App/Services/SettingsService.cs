@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using DubStemMix.Core.Audio;
 
 namespace DubStemMix.App.Services;
 
@@ -17,6 +18,12 @@ public sealed class AppSettings
     public string? RecordingsFolder { get; set; }
     public string? StemsFolder { get; set; }
     public List<RecentProject> RecentProjects { get; set; } = [];
+    public string? OutputDeviceId { get; set; }
+    public string? OutputDeviceName { get; set; }
+    public string? InputDeviceId { get; set; }
+    public string? InputDeviceName { get; set; }
+    public int AudioBufferFrames { get; set; } = AudioBufferOptions.DefaultFrames;
+    public string? LastLibraryPath { get; set; }
 }
 
 public static class SettingsService

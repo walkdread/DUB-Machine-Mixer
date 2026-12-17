@@ -21,6 +21,48 @@
         SnapsToDevicePixels="True"
         Closing="OnWindowClosing"
         KeyDown="OnWindowKeyDown">
+    <Window.Resources>
+        <Style x:Key="HeaderToggle" TargetType="ToggleButton" BasedOn="{StaticResource ToggleBase}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="58" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+        </Style>
+
+        <Style x:Key="LibraryItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="7,5" />
+            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="FontFamily" Value="{StaticResource ConsoleFont}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource PanelAltBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#26261F" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource GoldBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="230" />
@@ -342,7 +384,7 @@
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Grid>
-                    <Grid Margin="0,4,0,0">
+                    <Grid Margin="0,4,0,0" ToolTip="{Binding AudioDetail}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -362,6 +404,23 @@
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding AudioName}" FontSize="9" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding AudioDetail}"
+                                       FontSize="8"
+                                       Foreground="{StaticResource DimBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,4,0,0" ToolTip="{Binding InputDetail}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Width="6" Height="6" Margin="1,0,7,0" VerticalAlignment="Center"
+                                 Fill="{StaticResource BorderBrightBrush}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding InputName, StringFormat={}IN · {0}}"
+                                       FontSize="9"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding InputDetail}"
                                        FontSize="8"
                                        Foreground="{StaticResource DimBrush}"
                                        TextTrimming="CharacterEllipsis" />
@@ -486,8 +545,19 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton Style="{StaticResource HeaderToggle}"
+                                  Content="LIBRARY"
+                                  IsChecked="{Binding IsLibraryOpen, Mode=OneWay}"
+                                  Command="{Binding ToggleLibraryCommand}"
+                                  ToolTip="Library and playlist (Ctrl+L)" />
+                    <Button Style="{StaticResource ToolButton}"
+                            Content="AUDIO"
+                            Command="{Binding OpenAudioSettingsCommand}"
+                            Margin="7,0,0,0"
+                            ToolTip="Output, input and buffer (Ctrl+, or F4)" />
                     <Button Style="{StaticResource ToolButton}"
                             Content="OPEN…"
+                            Margin="7,0,0,0"
                             Command="{Binding OpenCommand}"
                             ToolTip="Open a project (Ctrl+O)" />
                     <Button Style="{StaticResource ToolButton}"
@@ -799,5 +869,218 @@
                 </Border>
             </Grid>
         </Grid>
+
+        <!-- Library drawer: the .dubset playlist overlays the console below the header. -->
+        <Border Grid.Column="1"
+                Panel.ZIndex="20"
+                Visibility="{Binding IsLibraryOpen, Converter={StaticResource BoolToVisibility}}"
+                HorizontalAlignment="Left"
+                Width="380"
+                Margin="0,72,0,0"
+                Background="{StaticResource SidebarBrush}"
+                BorderBrush="{StaticResource BorderBrightBrush}"
+                BorderThickness="1"
+                CornerRadius="0,4,4,0">
+            <Grid Margin="12,12,12,10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionLabel}"
+                                   Text="LIBRARY · PLAYLIST"
+                                   Margin="0,0,0,2" />
+                        <TextBlock Text="{Binding LibraryTitle}"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding LibrarySummary}"
+                                   FontSize="8.5"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource TinyButton}"
+                            Content="✕"
+                            Width="24"
+                            Height="24"
+                            VerticalAlignment="Top"
+                            Command="{Binding CloseLibraryCommand}"
+                            ToolTip="Close the library drawer (Ctrl+L)" />
+                </Grid>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Style="{StaticResource TinyButton}"
+                            Content="OPEN…"
+                            Height="24"
+                            Padding="9,0"
+                            Command="{Binding OpenLibraryCommand}"
+                            ToolTip="Open a .dubset library" />
+                    <Button Style="{StaticResource TinyButton}"
+                            Content="ADD SONGS…"
+                            Height="24"
+                            Padding="9,0"
+                            Margin="6,0,0,0"
+                            Command="{Binding AddLibrarySongsCommand}"
+                            ToolTip="Add audio files to the playlist and save the .dubset" />
+                    <Button Style="{StaticResource TinyButton}"
+                            Content="SAVE"
+                            Height="24"
+                            Padding="9,0"
+                            Margin="6,0,0,0"
+                            Command="{Binding SaveLibraryCommand}"
+                            ToolTip="Save the playlist to its .dubset file" />
+                </StackPanel>
+
+                <Grid Grid.Row="2" Margin="0,9,0,0">
+                    <ListBox x:Name="LibraryList"
+                             ItemsSource="{Binding LibrarySongs}"
+                             SelectedItem="{Binding SelectedLibrarySong, Mode=TwoWay}"
+                             Background="{StaticResource PanelBrush}"
+                             BorderBrush="{StaticResource BorderBrush}"
+                             ItemContainerStyle="{StaticResource LibraryItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="OnLibrarySongDoubleClick"
+                             PreviewKeyDown="OnLibrarySongKeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Background="Transparent" ToolTip="{Binding ToolTipText}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding NumberText}"
+                                               FontSize="9"
+                                               Foreground="{StaticResource DimBrush}"
+                                               VerticalAlignment="Top"
+                                               Margin="0,2,2,0" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}"
+                                                   FontSize="8.5"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            CornerRadius="2"
+                                            BorderThickness="1"
+                                            Padding="5,1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}" />
+                                                <Setter Property="Background" Value="#1A2A18" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status}" Value="SPLIT">
+                                                        <Setter Property="BorderBrush" Value="{StaticResource GoldDeepBrush}" />
+                                                        <Setter Property="Background" Value="#2A2414" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="MISSING">
+                                                        <Setter Property="BorderBrush" Value="{StaticResource RedBrush}" />
+                                                        <Setter Property="Background" Value="#2E1814" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding Status}" FontSize="7.5" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource GreenBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="SPLIT">
+                                                            <Setter Property="Foreground" Value="{StaticResource GoldBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="MISSING">
+                                                            <Setter Property="Foreground" Value="{StaticResource RedBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{Binding LibraryEmptyText}"
+                               Visibility="{Binding ShowLibraryEmpty, Converter={StaticResource BoolToVisibility}}"
+                               FontSize="10"
+                               Foreground="{StaticResource DimBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="24"
+                               IsHitTestVisible="False" />
+                </Grid>
+
+                <Grid Grid.Row="3" Margin="0,9,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource ToolButton}"
+                            Content="LOAD SELECTED"
+                            Height="28"
+                            Command="{Binding LoadLibrarySongCommand}"
+                            ToolTip="Load the selected song's stems onto strips 1–4 (double-click or Enter in the list)" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource ToolButton}"
+                            Content="SPLIT SONG"
+                            Height="28"
+                            Margin="7,0,0,0"
+                            Foreground="{StaticResource GoldBrush}"
+                            BorderBrush="{StaticResource GoldDeepBrush}"
+                            Command="{Binding SplitLibrarySongCommand}"
+                            ToolTip="Separate the selected song into four stems and save them to the library" />
+                </Grid>
+
+                <Grid Grid.Row="4" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource TinyButton}"
+                                Content="▲"
+                                Width="28"
+                                Height="24"
+                                Command="{Binding MoveLibrarySongUpCommand}"
+                                CommandParameter="{Binding SelectedLibrarySong}"
+                                ToolTip="Move the selected song up in the playlist" />
+                        <Button Style="{StaticResource TinyButton}"
+                                Content="▼"
+                                Width="28"
+                                Height="24"
+                                Margin="5,0,0,0"
+                                Command="{Binding MoveLibrarySongDownCommand}"
+                                CommandParameter="{Binding SelectedLibrarySong}"
+                                ToolTip="Move the selected song down in the playlist" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="Double-click or Enter loads · with LOOP off, the next song with stems plays at the end"
+                               FontSize="8"
+                               Foreground="{StaticResource DimBrush}"
+                               TextWrapping="Wrap"
+                               TextAlignment="Right"
+                               VerticalAlignment="Center"
+                               Margin="8,0,0,0" />
+                </Grid>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

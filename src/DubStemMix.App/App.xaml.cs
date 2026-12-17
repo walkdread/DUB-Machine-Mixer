@@ -34,6 +34,14 @@ public partial class App : Application
                     () => window.OpenProject(project),
                     DispatcherPriority.Background);
             }
+
+            string? library = e.Args.FirstOrDefault(IsLibraryFile);
+            if (library is not null)
+            {
+                window.Dispatcher.BeginInvoke(
+                    () => window.OpenLibrary(library),
+                    DispatcherPriority.Background);
+            }
         }
         catch (Exception error)
         {
@@ -47,6 +55,10 @@ public partial class App : Application
 
     private static bool IsProjectFile(string path) =>
         File.Exists(path) && string.Equals(Path.GetExtension(path), ".dubstem",
+            StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLibraryFile(string path) =>
+        File.Exists(path) && string.Equals(Path.GetExtension(path), ".dubset",
             StringComparison.OrdinalIgnoreCase);
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
